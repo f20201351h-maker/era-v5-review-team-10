@@ -71,6 +71,14 @@ def _copy_shared(old: V5Model, new: V5Model, rename) -> Dict[str, str]:
 def upcycle(old: V5Model, rows, lens, moe: MoEConfig, epsilon: float = 0.1, perturb_rel: float = 0.01, seed: int = 0) -> Tuple[V5Model, dict]:
     if old.cfg.ffn != "dense":
         raise ValueError("upcycle needs a dense model")
+    if not old.blocks:
+        raise ValueError("upcycle requires at least one dense block")
+    if moe.d_hidden <= 0:
+        raise ValueError(f"moe.d_hidden must be positive, got {moe.d_hidden!r}")
+    for i, bo in enumerate(old.blocks):
+        width = bo.mlp_block.sublayer.ffn.gate_proj.weight.shape[0]
+        if width % moe.d_hidden != 0:
+            raise ValueError(f"block {i} dense FFN width {width} is not divisible by moe.d_hidden {moe.d_hidden}")
     if not math.isfinite(epsilon) or epsilon < 0.0:
         raise ValueError(f"epsilon must be finite and >= 0, got {epsilon!r}")
     if not math.isfinite(perturb_rel) or perturb_rel < 0.0:

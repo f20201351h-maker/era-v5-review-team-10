@@ -311,3 +311,13 @@ def test_carry_optimizer_skips_muon_state_for_adamw_routed_experts():
     assert result["copied_to_new"] == len(shared)
     assert all("buf" in new_muon.state[p] for p in shared)
     assert all("exp_avg" in new_adamw.state[p] and "buf" not in new_adamw.state[p] for p in routed)
+
+
+def test_upcycle_rejects_non_divisible_ffn_width():
+    old = StubV5Model(StubV5Config(pattern="M", d_ffn=10, kegram_layers=()))
+    try:
+        T.upcycle(old, None, None, StubMoEConfig(d_hidden=4))
+        raise AssertionError("expected ValueError for non-divisible dense FFN width")
+    except ValueError as exc:
+        msg = str(exc)
+        assert "10" in msg and "4" in msg
